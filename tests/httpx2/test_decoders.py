@@ -70,6 +70,17 @@ async def test_deflate_stream_with_leading_empty_chunk() -> None:
     assert await response.aread() == body
 
 
+@pytest.mark.parametrize("wbits", [zlib.MAX_WBITS, -zlib.MAX_WBITS])
+def test_deflate_stream_one_byte_at_a_time(wbits: int) -> None:
+    body = b"test 123"
+    compressor = zlib.compressobj(9, zlib.DEFLATED, wbits)
+    compressed_body = compressor.compress(body) + compressor.flush()
+    chunks = [compressed_body[i : i + 1] for i in range(len(compressed_body))]
+
+    response = httpx2.Response(200, headers=[(b"Content-Encoding", b"deflate")], content=iter(chunks))
+    assert response.read() == body
+
+
 def test_gzip() -> None:
     body = b"test 123"
     compressor = zlib.compressobj(9, zlib.DEFLATED, zlib.MAX_WBITS | 16)

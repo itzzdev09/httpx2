@@ -86,8 +86,16 @@ class DeflateDecoder(ContentDecoder):
     def __init__(self) -> None:
         self.first_attempt = True
         self.decompressor = zlib.decompressobj()
+        # zlib needs the first two bytes to tell a zlib header from raw deflate data,
+        # so a shorter first chunk waits for the next one.
+        self.head = b""
 
     def decode(self, data: bytes) -> Iterator[bytes]:
+        if self.first_attempt and len(self.head) + len(data) < 2:
+            self.head += data
+            return
+        if self.head:
+            data, self.head = self.head + data, b""
         was_first_attempt = self.first_attempt
         self.first_attempt = False
         try:
